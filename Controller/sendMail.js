@@ -2,9 +2,23 @@
 const { Resend } = require("resend");
 require("dotenv").config();
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Check if Resend API key is available
+const resend = process.env.RESEND_API_KEY 
+  ? new Resend(process.env.RESEND_API_KEY) 
+  : null;
 
 async function sendOtpEmail(to, otp) {
+  // Skip email sending if Resend is not configured (dev mode)
+  if (!resend) {
+    console.log("⚠️  RESEND API disabled - Email not sent (Dev Mode)");
+    console.log(`📧 OTP for ${to}: ${otp}`);
+    return { 
+      success: true, 
+      message: "Dev mode - Email skipped, OTP logged to console",
+      data: { id: "dev-mode-" + Date.now() }
+    };
+  }
+
   const from = process.env.RESEND_FROM || "Duco <no-reply@ducoart.com>";
 
   const html = `

@@ -27,6 +27,7 @@ const InvoiceRoutes = require("./Router/InvoiceRoutes.js");
 const BannerRoutes = require("./Router/BannerRoutes.js");
 const walletRoutes = require("./Router/walletRoutes.js");
 const printroveRoutes = require("./Router/printroveRoutes.js");
+const shiprocketRoutes = require("./Router/shiprocketRoutes.js");
 
 // App + config
 const app = express();
@@ -82,6 +83,7 @@ app.use("/api", BannerRoutes);
 app.use("/data", dataRouter);
 app.use("/api", InvoiceRoutes);
 app.use("/api", walletRoutes);
+app.use("/api", shiprocketRoutes);
 
 // ======= Admin login (bcrypt + DB) =======
 app.post("/api/admin/check", async (req, res) => {

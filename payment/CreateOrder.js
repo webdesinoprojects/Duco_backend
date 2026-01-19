@@ -2,13 +2,20 @@ const Razorpay = require('razorpay');
 const crypto = require('crypto');
 require('dotenv').config();
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
+const razorpay = (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) 
+  ? new Razorpay({
+      key_id: process.env.RAZORPAY_KEY_ID,
+      key_secret: process.env.RAZORPAY_KEY_SECRET,
+    })
+  : null;
 
 // Create Razorpay order with partial payment support
 const createRazorpayOrder = async (req, res) => {
+  if (!razorpay) {
+    console.log('⚠️  RAZORPAY API disabled (Dev Mode)');
+    return res.status(503).json({ error: 'Payment service disabled in dev mode' });
+  }
+
   try {
     let { amount, half = false } = req.body;
 

@@ -9,6 +9,12 @@ let tokenExpiry = null;
  * Generate a fresh Printrove access token using merchant email & password.
  */
 async function generatePrintroveToken() {
+  // Skip if Printrove is not configured (dev mode)
+  if (!process.env.PRINTROVE_EMAIL || !process.env.PRINTROVE_PASSWORD) {
+    console.log('⚠️  PRINTROVE API disabled (Dev Mode)');
+    return null;
+  }
+
   try {
     const response = await axios.post(
       'https://api.printrove.com/api/external/token',

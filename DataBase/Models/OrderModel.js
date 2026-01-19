@@ -115,6 +115,45 @@ const OrderSchema = new Schema(
     printroveTrackingUrl: { type: String, default: "" }, // tracking link if available
     // ----------------------------------------------------
 
+    // ------------------ 🚀 ShipRocket Integration Fields ------------------
+    shiprocket: {
+      orderId: { type: String, default: null }, // ShipRocket order ID
+      shipmentId: { type: String, default: null }, // ShipRocket shipment ID
+      awbCode: { type: String, default: null }, // Airway Bill number
+      courierName: { type: String, default: null }, // Selected courier company
+      courierId: { type: Number, default: null }, // Courier company ID
+      trackingStatus: { 
+        type: String, 
+        default: "Not Shipped",
+        enum: [
+          "Not Shipped",
+          "Pending",
+          "Pickup Scheduled",
+          "In Transit", 
+          "Out for Delivery",
+          "Delivered",
+          "Cancelled",
+          "RTO Initiated",
+          "RTO Delivered",
+          "Lost",
+          "Damaged"
+        ]
+      },
+      trackingUrl: { type: String, default: "" }, // ShipRocket tracking URL
+      pickupScheduledDate: { type: Date, default: null },
+      deliveredDate: { type: Date, default: null },
+      trackingHistory: [{
+        status: String,
+        statusCode: String,
+        timestamp: Date,
+        location: String,
+        activity: String,
+        _id: false
+      }],
+      lastSyncedAt: { type: Date, default: null }, // Last webhook/sync update
+    },
+    // ----------------------------------------------------
+
     pf: { type: Number, default: 0 },
     gst: { type: Number, default: 0 },
     printing: { type: Number, default: 0 },

@@ -8,10 +8,12 @@ const { createPrintroveOrder } = require('./printroveHelper');
 const LZString = require('lz-string');
 
 // --- Razorpay client ---
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
+const razorpay = (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
+  ? new Razorpay({
+      key_id: process.env.RAZORPAY_KEY_ID,
+      key_secret: process.env.RAZORPAY_KEY_SECRET,
+    })
+  : null;
 
 // --- Helpers ---
 function safeNum(v, fb = 0) {
@@ -72,6 +74,10 @@ function addressToLine(a = {}) {
 }
 
 async function verifyRazorpayPayment(paymentId, expectedAmountINR) {
+  if (!razorpay) {
+    console.log('⚠️  RAZORPAY API disabled (Dev Mode) - Payment verification skipped');
+    return { status: 'dev-mode-skipped', amount: expectedAmountINR * 100 };
+  }
   if (!paymentId) throw new Error('Missing paymentId');
   const payment = await razorpay.payments.fetch(paymentId);
   if (!payment) throw new Error('Payment not found');
@@ -200,6 +206,82 @@ async function syncWithPrintrove(order) {
   }
 }
 
+async function syncWithShiprocket(order) {
+  try {
+    console.log('🚀 Creating ShipRocket shipment for order:', order.orderId);
+    
+    // Import ShipRocket service
+    const shiprocketService = require('../utils/shiprocket');
+
+    // Prepare order data for ShipRocket
+    const shiprocketOrderData = {
+      order_id: order.orderId,
+      order_date: new Date().toISOString().split('T')[0],
+      pickup_location: "Primary", // You can make this dynamic based on your warehouse
+      channel_id: "",
+      comment: `Order ${order.orderId}`,
+      billing_customer_name: order.address.fullName,
+      billing_last_name: "",
+      billing_address: `${order.address.houseNumber}, ${order.address.street}`,
+      billing_address_2: order.address.landmark || "",
+      billing_city: order.address.city,
+      billing_pincode: order.address.pincode,
+      billing_state: order.address.state,
+      billing_country: order.address.country || "India",
+      billing_email: order.address.email,
+      billing_phone: order.address.mobileNumber || "9999999999",
+      shipping_is_billing: true,
+      shipping_customer_name: "",
+      shipping_last_name: "",
+      shipping_address: "",
+      shipping_address_2: "",
+      shipping_city: "",
+      shipping_pincode: "",
+      shipping_country: "",
+      shipping_state: "",
+      shipping_email: "",
+      shipping_phone: "",
+      order_items: order.products.map(p => ({
+        name: p.products_name || "Product",
+        sku: p._id?.toString() || "SKU001",
+        units: sumQuantity(p.quantity) || 1,
+        selling_price: String(p.price || 0),
+        discount: "",
+        tax: "",
+        hsn: 7307
+      })),
+      payment_method: order.paymentmode === 'COD' ? 'COD' : 'Prepaid',
+      shipping_charges: order.pf || 0,
+      giftwrap_charges: 0,
+      transaction_charges: 0,
+      total_discount: 0,
+      sub_total: order.price,
+      length: 10,
+      breadth: 10,
+      height: 10,
+      weight: 0.5
+    };
+
+    // Create ShipRocket order
+    const shipmentResult = await shiprocketService.createOrder(shiprocketOrderData);
+
+    if (shipmentResult) {
+      order.shiprocket.orderId = String(shipmentResult.order_id);
+      order.shiprocket.shipmentId = String(shipmentResult.shipment_id);
+      order.shiprocket.trackingStatus = "Pending";
+      order.status = "Processing";
+      await order.save();
+      
+      console.log('✅ ShipRocket order created:', shipmentResult.order_id);
+      return shipmentResult;
+    }
+  } catch (err) {
+    console.error('❌ ShipRocket sync failed:', err.message);
+    // Don't throw - ShipRocket sync is optional, order should still complete
+    return null;
+  }
+}
+
 async function createInvoiceForOrder(order, orderData, charges) {
   try {
     const settings = await getOrCreateSingleton();
@@ -277,6 +359,16 @@ async function processOrder(paymentmode, orderData, paymentId, charges) {
     console.error(
       'Printrove sync failed, but continuing with order:',
       printroveError.message
+    );
+  }
+
+  // Sync with ShipRocket for shipping
+  try {
+    await syncWithShiprocket(order);
+  } catch (shiprocketError) {
+    console.error(
+      'ShipRocket sync failed, but continuing with order:',
+      shiprocketError.message
     );
   }
 
